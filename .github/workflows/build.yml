@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build MomoChat (Android APK + Windows EXE)
 
 on:
   push:
@@ -8,7 +8,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  android:
+    name: Build Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -19,9 +20,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-
-      - name: Install unzip
-        run: sudo apt-get update && sudo apt-get install -y unzip
 
       - name: Extract messenger project ZIP
         run: |
@@ -35,12 +33,48 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build APK from extracted project
+      - name: Build APK
         working-directory: app-source
         run: gradle :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: MomoChat-debug-apk
+          name: MomoChat-Android-APK
           path: app-source/app/build/outputs/apk/debug/app-debug.apk
+
+  windows:
+    name: Build Windows EXE
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract messenger project ZIP
+        shell: pwsh
+        run: |
+          Expand-Archive -Path MomoChatAndroid.zip -DestinationPath app-source -Force
+          if (!(Test-Path "app-source/windows_app/main.py")) {
+            throw "windows_app/main.py was not found inside MomoChatAndroid.zip"
+          }
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r app-source/windows_app/requirements.txt
+          python -m pip install pyinstaller
+
+      - name: Build Windows EXE
+        working-directory: app-source/windows_app
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name MomoChat main.py
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: MomoChat-Windows-EXE
+          path: app-source/windows_app/dist/MomoChat.exe
