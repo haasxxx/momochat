@@ -1,80 +1,39 @@
-name: Build MomoChat (Android APK + Windows EXE)
+name: Build MomoChat Android APK
 
 on:
   push:
     paths:
-      - "MomoChatAndroid.zip"
+      - "MomoChat.zip"
       - ".github/workflows/build.yml"
   workflow_dispatch:
 
 jobs:
-  android:
-    name: Build Android APK
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
-      - name: Extract messenger project ZIP
+      - name: Extract MomoChat project ZIP
         run: |
           mkdir -p app-source
-          unzip -q MomoChatAndroid.zip -d app-source
+          unzip -q MomoChat.zip -d app-source
           test -f app-source/settings.gradle.kts
-          test -f app-source/app/build.gradle.kts
-
+          test -f app-source/app/google-services.json
+          test -f app-source/app/src/main/AndroidManifest.xml
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-
-      - name: Build APK
+      - name: Build debug APK
         working-directory: app-source
         run: gradle :app:assembleDebug
-
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MomoChat-Android-APK
           path: app-source/app/build/outputs/apk/debug/app-debug.apk
-
-  windows:
-    name: Build Windows EXE
-    runs-on: windows-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Extract messenger project ZIP
-        shell: pwsh
-        run: |
-          Expand-Archive -Path MomoChatAndroid.zip -DestinationPath app-source -Force
-          if (!(Test-Path "app-source/windows_app/main.py")) {
-            throw "windows_app/main.py was not found inside MomoChatAndroid.zip"
-          }
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies and PyInstaller
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r app-source/windows_app/requirements.txt
-          python -m pip install pyinstaller
-
-      - name: Build Windows EXE
-        working-directory: app-source/windows_app
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name MomoChat main.py
-
-      - name: Upload EXE
-        uses: actions/upload-artifact@v4
-        with:
-          name: MomoChat-Windows-EXE
-          path: app-source/windows_app/dist/MomoChat.exe
